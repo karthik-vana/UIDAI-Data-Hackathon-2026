@@ -75,3 +75,43 @@ test('the quoted UTF-8 CSV download imports unchanged',()=>{
   assert.throws(()=>parseSeries(csv+'\r\n"2025-10-11","=2+2"'));
   assert.throws(()=>parseSeries(csv.replace('"date","count"', '"date,count"')));
 });
+
+import {capacityPlan,windows} from '../web/analytics.js';
+test('capacity totals, fractional, empty and boundary values',()=>{
+  const days=[{d:5,y:100},{d:6,y:101},{d:7,y:114}];
+  assert.deepEqual(capacityPlan(days,100),{extra:[0,1,14],first:6,peak:14,over:2,total:15});
+  assert.equal(capacityPlan(days,0).total,315);
+  assert.equal(capacityPlan(days,99999999).over,0);
+  for(const invalid of [-1,1.5,null,NaN,100000000,'1'])assert.equal(capacityPlan(days,invalid),null);
+});
+test('rolling tests use strictly prior information and preserve missing windows',()=>{
+  const series=Array.from({length:90},(_,i)=>[i,100+i]);
+  const original=windows(series);
+  const changed=windows(series.concat([[119,0]]));
+  assert.equal(original.length,2);
+  assert.equal(changed[0].n,1);
+  const gap=windows(series.concat([[150,100]]));
+  assert.equal(gap[1].n,0);assert.equal(gap[1].wape,null);
+  const altered=series.map(([d,y])=>[d,d>59?0:y]);
+  assert.deepEqual(windows(altered)[1],original[1]);
+  assert.equal(windows(altered)[0].naiveWape,null);
+  assert.equal(windows(series.slice(0,28)).length,0);
+});
+test('every eligible primary test is the latest well-reported window',()=>{
+  for(const {series} of Object.values(areas)){
+    const eligible=series.map(([d])=>d).filter(end=>
+      series.filter(([d])=>d<=end-30).length>=28 &&
+      series.filter(([d])=>d>end-30&&d<=end).length>=28);
+    assert.equal(evaluate(series)?.end,eligible.at(-1));
+  }
+});
+test('non-daily, duplicate and unsafe input is rejected and optional dates stay absent',()=>{
+  const line=d=>iso(d)+',1';
+  const valid=Array.from({length:21},(_,i)=>line(i));
+  const csv=rows=>['date,count',...rows].join('\n');
+  for(const extra of ['2025-12-01,-1','2025-12-01,1.5','2025-12-01,1,2','2025-12-01,100000000000',valid[0],'2025-12-01, 2','2008-12-31,0'])
+    assert.throws(()=>parseSeries(csv([...valid,extra])));
+  assert.throws(()=>parseSeries(csv([...valid.slice(1),line(100)])));
+  assert.throws(()=>parseSeries(csv(Array(1097).fill(line(1)))));
+  assert.equal(parseSeries(csv([...valid.slice(1),line(61)])).length,21);
+});
