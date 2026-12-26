@@ -4,11 +4,13 @@ An independent planning dashboard by Karthik Vana, Raghu Engineering College. Th
 
 [Open on Vercel](https://samaveshi-aadhaar-kv.vercel.app) · [Open on Netlify](https://samaveshi-aadhaar-kv.netlify.app)
 
+[Read the December 2026 verification report](RELEASE.md) for the data audit, test measurements, limitations and deployment records.
+
 ## Start here
 
-1. **Coverage** compares 36 states and union territories against the published national estimate. Search by name or map code, order the ranking, select an area and export the current view. Use the list for small islands and keyboard navigation.
-2. **Forecast** calculates a 30-day scenario from the last observation. Change the daily capacity to see potential extra appointments. The default forecast covers 1–30 January 2026 and is a historical example. Check errors before using estimates.
-3. **Quality checks** finds unusual totals using only earlier reports. Enter a new aggregate to see an immediate check or import daily totals. Supported browsers expose an optional file monitor. It checks the chosen file for changes every 15 seconds while this tab is visible on Quality checks. There is no connected UIDAI live stream.
+1. **Coverage** compares 36 states and union territories against the published national estimate. Search by name or map code, order the ranking, select an area and export the current view. The map dims regions outside the filter. Use the arrow keys to move through the map and Enter or Space to select. Returning to the ranking restores the search and sort settings. Use the list for small islands and keyboard navigation.
+2. **Forecast** calculates a 30-day scenario from the last observation. Change daily capacity to see extra appointments by date. The export includes the scenario and estimated shortfalls. Expand the recent tests to compare three periods where enough history exists. The default forecast covers 1–30 January 2026 and is a historical example. Check errors before using estimates.
+3. **Quality checks** flag unusual totals using only earlier reports. Enter a new aggregate to see an immediate check or import daily totals. Check the original report before marking it reviewed. Export the queue before changing regions or data, or refreshing the page. Those actions clear the marks. Supported browsers expose an optional file monitor. It checks the chosen file for changes every 15 seconds while this tab is visible on Quality checks. There is no connected UIDAI live stream.
 
 ## Run and verify
 
@@ -28,7 +30,12 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The Python tests compare Flask results with JavaScript for all 36 regions and India. CI repeats the checks on pushes and pull requests when enabled.
+The Python tests compare Flask results with JavaScript for all 36 regions and India. GitHub Actions runs these tests and checks Chrome at five viewport widths on pushes and pull requests. To run the browser tests locally, keep the local server above running in another terminal and use a machine with Chrome installed.
+
+```sh
+npm install --ignore-scripts --no-fund --no-audit --no-save --package-lock=false playwright@1.56.1 axe-core@4.11.1
+node tests/browser.cjs
+```
 
 ## Bring your own aggregate data
 
@@ -49,13 +56,13 @@ Files are processed in tab memory. Clearing the CSV, changing regions or reloadi
 - The [Survey of India boundaries via NWIC](https://nwdp.nwic.gov.in/dataset/state-boundary) retain the national projected coordinate system. The app uses a simplified outline for display. See [NWIC usage conditions](https://nwdp.nwic.gov.in/footer/copyrightPolicy). Icons use the [Lucide licences](web/icons-LICENSE.txt).
 - The original `Dataset.zip` is a 1 MiB partial CSV across only 26–28 October 2025 with a cut-off final record. Its text matches the start of the second full shard after normalising line endings. The original model files have no reproducible training pipeline in this revision. They are retained as historical assets, excluded from the public build and never unpickled.
 - The published aggregate series is derived from [hackathon enrolment data](https://event.data.gov.in/challenge/uidai-data-hackathon-2026/) using a [pinned public mirror](https://github.com/deeptalon/UIDAI_Data_Hackathon_2026/tree/c6a568e86fd072eca3754c9bc88693c588668bed). All three source blobs match a [second mirror](https://github.com/YASH-DHADGE/UIDAI-DATA-Hackathon/tree/8cbbdff2cb75453eeccfec4d3d113f230955b9b2). Neither mirror is a live government feed.
-- We removed 22,957 identical rows from 1,006,029, reconciled spelling variants, discarded the unrecognised state code and excluded early irregular and month-start batches. The 979,721 retained rows cover 79 distinct dates from September through December 2025. We sum the three age columns by reported state and date. Missing states and possible batched reporting can distort totals. Identical rows may in some cases be genuine repeats. Some district labels conflict with state labels. No district claims are made.
+- We removed 22,957 identical rows from 1,006,029, reconciled spelling variants, excluded 3,330 records dated before 1 September 2025 and discarded 21 records with the unrecognised state value `100000`. Dates on the first day of a month in the retained period are included. The 979,721 retained rows cover 79 distinct dates from September through December 2025. We sum the three age columns by reported state and date. Missing states and possible batched reporting can distort totals. Identical rows may in some cases be genuine repeats. Some district labels conflict with state labels. No district claims are made.
 
 ## Statistical methods
 
 The browser fits a small regularised weekday regression on up to 56 recent reports. The centre is the median. Each weekday effect is the sum of deviations from that centre, after capping observations at the 90th percentile, divided by the weekday sample count plus four. Values are rounded to whole counts. Spike flags start at 125% of the latest 28-report median, rounded up with a minimum of one. Demand is conditional on reporting. The model does not predict closures, campaigns or reporting outages.
 
-The latest eligible 30-day chronological test window needs at least 28 reports and at least 28 earlier observations. The India test uses 21 October through 19 November 2025. Model WAPE was **58.2%**, compared with **68.0%** for the last available matching weekday. This is high error. The model loses to the baseline in some regions. Compare each region's results before drawing conclusions. MAE averages absolute daily errors. WAPE divides total absolute error by total actual counts. Illustrative ranges use the 80th percentile of absolute test errors. They are not calibrated prediction intervals. No results are displayed for unavailable tests.
+The primary 30-day chronological test uses the latest window ending on a report with at least 28 reports in that window and 28 earlier observations. Additional tests step back from the final date in three disjoint 30-day blocks, retaining those with 28 or more prior reports. These can overlap the primary test. Scores for incomplete windows cover only the reporting dates. The India test uses 21 October through 19 November 2025. Model WAPE was **58.2%**, compared with **68.0%** for the last available matching weekday. This is high error. The model loses to the baseline in some regions. Compare each region's results before drawing conclusions. MAE averages absolute daily errors. WAPE divides total absolute error by total actual counts. Illustrative ranges use the 80th percentile of absolute test errors. They are not calibrated prediction intervals. No results are displayed for unavailable tests.
 
 Quality flags compare the current count with the median of the preceding 14 to 28 observations. The scale is the largest of 1, the square root of the median and 1.4826 times the median absolute deviation. A difference exceeding three scale units triggers review. Flags do not establish fraud. No field impact or cost savings have been demonstrated.
 
@@ -74,6 +81,6 @@ The optional Flask entry point serves the same dashboard with debug disabled. St
 | POST /predict | {"region":"AP"} | 30 historical scenario estimates and first-day value |
 | POST /detect_anomaly | {"region":"AP","total_enrollment":3456} | Review flag, expected count and robust score |
 
-Use keys from `web/snapshot.json`. IN denotes the country. The server rejects extra keys, malformed types and oversized payloads. Public releases should publish only `web/`. The root Vercel and Netlify configurations set this directory. Existing Render infrastructure was left unchanged. To roll back, restore the previous tested deployment in the provider dashboard or revert the feature commit and redeploy. When there is no previous version, take the new site offline until a repaired build is verified.
+Use keys from `web/snapshot.json`. IN denotes the country. The server rejects extra keys, malformed types and oversized payloads. Public releases should publish only `web/`. The root Vercel and Netlify configurations set this directory. Existing Render infrastructure was left unchanged. For rollback steps and the last known deployment IDs, see [the release record](RELEASE.md#rollback).
 
 Before any operational rollout, obtain an authorised current feed, review data rights and geography, validate date completeness and forecast accuracy prospectively, and establish monitoring and local decision review.
