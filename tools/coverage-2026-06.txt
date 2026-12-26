@@ -1,0 +1,51 @@
+                                           State/UT wise Aadhaar Saturation
+                                                        30-Jun-26
+S.No        State/Union territory          Total population          Numbers of    Estimated numbers Penetration %
+                                         (Projected for 2026)     Aadhaar assigned of Aadhaar assigned   (Live)
+                                                                    (Raw) Jun-26          (Live)
+
+  1    A & N Islands                                 4,06,000             4,16,919             3,83,572         94.48%
+  2    Andhra Pradesh                             5,37,09,000          5,79,16,685          5,30,90,124         98.85%
+  3    Arunachal Pradesh                            16,04,000            13,30,995            12,47,388         77.77%
+  4    Assam                                      3,67,17,000          3,50,73,459          3,36,49,210         91.64%
+  5    Bihar                                     13,22,65,000         12,42,34,203         11,67,82,847         88.29%
+  6    Chandigarh                                   12,67,000            12,26,508            11,24,895         88.78%
+  7    Chhattisgarh                               3,12,11,000          3,16,44,556          2,94,27,633         94.29%
+       Dadra & Nagar Haveli and
+  8                                                  6,68,073             7,41,309             6,90,741        103.39%
+       Daman & Diu
+ 9     Delhi                                      2,25,40,000          2,45,76,509          2,30,10,175        102.09%
+ 10    Goa                                          15,99,000            17,78,244            16,35,187        102.26%
+ 11    Gujarat                                    7,40,86,000          7,13,16,056          6,64,86,078         89.74%
+ 12    Haryana                                    3,12,99,000          3,35,17,299          3,12,03,340         99.69%
+ 13    Himachal Pradesh                             75,79,000            85,52,693            78,65,906        103.79%
+ 14    Jammu Kashmir                              1,38,96,000          1,29,07,458          1,21,67,709         87.56%
+ 15    Jharkhand                                  4,09,58,000          3,95,71,827          3,67,47,635         89.72%
+ 16    Karnataka                                  6,89,62,000          7,24,16,333          6,70,27,107         97.19%
+ 17    Kerala                                     3,62,07,000          4,13,57,800          3,80,24,123        105.02%
+ 18    Ladakh                                        3,05,000             2,72,473             2,57,004         84.26%
+ 19    Lakshadweep                                     70,000               82,119               75,939        108.48%
+ 20    Madhya Pradesh                             8,96,73,000          8,83,67,963          8,18,21,328         91.24%
+ 21    Maharashtra                               12,93,08,000         13,07,27,281        12,12,19,672          93.74%
+ 22    Manipur                                      33,11,000            29,04,040            27,12,264         81.92%
+ 23    Meghalaya                                    34,40,000            30,08,626            28,89,448         84.00%
+ 24    Mizoram                                      12,72,000            13,19,635            12,43,122         97.73%
+ 25    Nagaland                                     22,94,000            15,36,773            14,31,599         62.41%
+ 26    Odisha                                     4,71,47,000          4,84,91,492          4,48,27,887         95.08%
+ 27    Puducherry                                   14,19,504            15,56,120            14,37,415        101.26%
+ 28    Punjab                                     3,13,18,000          3,42,63,995          3,16,75,745        101.14%
+ 29    Rajasthan                                  8,36,42,000          8,42,75,293          7,85,96,227         93.97%
+ 30    Sikkim                                        7,08,000             6,46,704             5,92,472         83.68%
+ 31    Tamil Nadu                                 7,75,46,000          8,15,97,037          7,56,80,274         97.59%
+ 32    Telangana                                  3,86,36,000          4,35,64,129          3,99,81,317        103.48%
+ 33    Tripura                                      42,60,000            42,76,221            39,24,426         92.12%
+ 34    Uttar Pradesh                             24,28,59,000         24,23,25,590        22,64,15,488          93.23%
+ 35    Uttarakhand                                1,19,93,000          1,27,61,616          1,19,07,418         99.29%
+ 36    West Bengal                               10,05,22,000         10,74,49,807        10,03,99,328          99.88%
+                 TOTAL                     1,42,46,96,577         1,44,80,05,767      1,34,76,52,046            94.59%
+Note:
+1. The count of Aadhaar number holders is based on the current address in Aadhaars. The Aadhaar number holder may or
+may not be domicile of the state.
+2. The estimated count of Aadhaar number holders has been adjusted for estimated deaths based on death rate as per RGI
+estimates.
+
