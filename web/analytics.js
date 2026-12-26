@@ -22,22 +22,46 @@ export function fit(history){
   });
   return day=>Math.max(0,Math.round(centre+offsets[((day%7)+7)%7]));
 }
+// Each scored date is strictly later than the forecast origin.
+// No missing day enters the numerator, denominator or training as a zero.
+function atOrigin(train,test,end,trainer=fit){
+  if(train.length<28||!test.length)return null;
+  const predict=trainer(train),base=median(train.slice(-28).map(r=>r[1]));
+  const errors=test.map(([d,y])=>Math.abs(y-predict(d)));
+  const baseline=test.map(([d,y])=>Math.abs(y-(sameWeekday(train,d).at(-1)??base)));
+  const total=sum(test.map(r=>r[1]));
+  return {cut:end-30,end,n:test.length,mae:avg(errors),naive:avg(baseline),
+    wape:total?100*sum(errors)/total:null,naiveWape:total?100*sum(baseline)/total:null,
+    radius:Math.ceil(quantile(errors,.8))};
+}
 export function evaluate(history){
-  // The latest calendar window with 28+ reports and at least 28 earlier observations.
+  let first=history.length;
   for(let i=history.length-1;i>=28;i--){
-    const end=history[i][0],cut=end-30;
-    const train=history.filter(([d])=>d<=cut);
-    const test=history.filter(([d])=>d>cut&&d<=end);
-    if(train.length<28||test.length<28)continue;
-    const predict=fit(train),base=median(train.slice(-28).map(r=>r[1]));
-    const errors=test.map(([d,y])=>Math.abs(y-predict(d)));
-    const baseline=test.map(([d,y])=>Math.abs(y-(sameWeekday(train,d).at(-1)??base)));
-    const total=sum(test.map(r=>r[1]));
-    return {cut,end,n:test.length,mae:avg(errors),naive:avg(baseline),
-      wape:total?100*sum(errors)/total:null,naiveWape:total?100*sum(baseline)/total:null,
-      radius:Math.ceil(quantile(errors,.8))};
+    const end=history[i][0];
+    while(first>0 && history[first-1][0]>end-30)first--;
+    if(first<28)break;
+    if(i-first+1>=28)return atOrigin(history.slice(0,first),history.slice(first,i+1),end);
   }
   return null;
+}
+// Separate sensitivity analysis. Show incomplete windows instead of dropping
+// unfavourable periods. Do not use them to calibrate the displayed range.
+export function windows(history,trainer=fit){
+  const result=[];
+  for(let i=0;i<3;i++){
+    const end=history.at(-1)[0]-30*i,cut=end-30;
+    const train=history.filter(([d])=>d<=cut);
+    if(train.length<28)break;
+    const test=history.filter(([d])=>d>cut&&d<=end);
+    result.push(atOrigin(train,test,end,trainer)??{cut,end,n:0,mae:null,naive:null,wape:null,naiveWape:null});
+  }
+  return result;
+}
+export function capacityPlan(days,n){
+  if(!Number.isSafeInteger(n)||n<0||n>99999999)return null;
+  const extra=days.map(v=>Math.max(v.y-n,0));
+  return {extra,first:days.find(v=>v.y>n)?.d,peak:Math.max(...extra),
+    over:extra.filter(x=>x>0).length,total:sum(extra)};
 }
 export function forecast(history){
   const end=history.at(-1)[0],predict=fit(history),evaluation=evaluate(history);
@@ -62,7 +86,7 @@ export function check(history,observed){
     high:Math.floor(expected+3*spread),flag:Math.abs(score)>3};
 }
 export function review(history){
-  return history.map(([d,y],i)=>({d,...check(history.slice(0,i),y)})).slice(14).reverse();
+  return history.map(([d,y],i)=>({d,...check(history.slice(Math.max(0,i-28),i),y)})).slice(14).reverse();
 }
 export function parseSeries(input){
   if(input.length>100000) throw Error('Choose a CSV under 100 KB.');
