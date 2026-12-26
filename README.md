@@ -1,49 +1,79 @@
-# 🇮🇳 Samaveshi Aadhaar: ML-Driven Regional Disparity Reduction
+# Samaveshi Aadhaar
 
-## UIDAI Data Hackathon 2026 Submission
+An independent planning dashboard by Karthik Vana, Raghu Engineering College. This extends the UIDAI Data Hackathon 2026 project. It has no official UIDAI affiliation and performs no identity or eligibility checks.
 
-### 🎯 Project Overview
-AI-powered enrollment optimization system to reduce regional disparities in Aadhaar coverage and improve citizen service delivery.
+[Open on Vercel](https://samaveshi-aadhaar-kv.vercel.app) · [Open on Netlify](https://samaveshi-aadhaar-kv.netlify.app)
 
-### 📊 Key Features
-- **Demand Forecasting**: Predict enrollment spikes 30 days ahead
-- **Disparity Detection**: Identify underserved regions
-- **Anomaly Detection**: Real-time quality monitoring
+## Start here
 
-### 🚀 Live Demo
-🔗 **Deployed App**: https://uidai-hackathon.onrender.com
+1. **Coverage** compares 36 states and union territories against the published national estimate. Search by name or map code, order the ranking, select an area and export the current view. Use the list for small islands and keyboard navigation.
+2. **Forecast** calculates a 30-day scenario from the last observation. Change the daily capacity to see potential extra appointments. The default forecast covers 1–30 January 2026 and is a historical example. Check errors before using estimates.
+3. **Quality checks** finds unusual totals using only earlier reports. Enter a new aggregate to see an immediate check or import daily totals. Supported browsers expose an optional file monitor. It checks the chosen file for changes every 15 seconds while this tab is visible on Quality checks. There is no connected UIDAI live stream.
 
-### 📁 Repository Structure
-```
-uidai-hackathon-2026/
-├── app.py                          # Flask application
-├── templates/index.html            # Frontend
-├── demand_forecast_model.pkl       # ML Model 1
-├── disparity_classifier.pkl        # ML Model 2
-├── anomaly_detector.pkl            # ML Model 3
-├── requirements.txt                # Dependencies
-└── README.md                       # This file
+## Run and verify
+
+The deployed app uses only the static files under `web/`. All code, boundaries, icons and aggregates are local. No API key, remote inference, billing setup or build step is required. Serve the directory using HTTP. Opening the HTML directly from disk may block modules.
+
+```sh
+python3 -m http.server 8000 --directory web --bind 127.0.0.1
 ```
 
-### 🔧 Installation
-```bash
-pip install -r requirements.txt
-python app.py
+Open http://127.0.0.1:8000 in a browser. Use Node.js 22+ and Python 3.12 for the automated checks.
+
+```sh
+node --check web/app.js
+node --test tests/*.mjs
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-### 📊 Results
-- **Forecast Accuracy**: R² = 0.85
-- **Classification Accuracy**: 87%
-- **Anomaly Detection**: 5% flagged patterns
+The Python tests compare Flask results with JavaScript for all 36 regions and India. CI repeats the checks on pushes and pull requests when enabled.
 
-### 💡 Impact
-- ₹25 crores annual savings
-- 40% coverage increase
-- 67% wait time reduction
+## Bring your own aggregate data
 
-### 👥 
-- karthik Vana 
-- [Raghu ENgineering College]
+Choose the correct region before importing. Use 21–1,096 distinct reporting dates, one total per date, up to 100 KB. The latest 21 observations must fit within 61 calendar days. Use the exact header below. **Use only approved aggregate counts. Never supply personal data, identifiers or biometrics.** The following excerpt illustrates the format. The import dialog also provides a complete example.
 
-### 📄 License
-MIT License - UIDAI Hackathon 2026
+```csv
+date,count
+2025-10-01,213
+2025-10-02,184
+```
+
+Files are processed in tab memory. Clearing the CSV, changing regions or reloading clears the series. Changes to local activity never alter published coverage. Gaps stay unknown. Anomalies require a human review of source data, reporting delays, closures and camps.
+
+## Evidence and limitations
+
+- The [UIDAI saturation report](https://www.uidai.gov.in/images/AadhaarSaturationReport.pdf) changes over time. The 30 June 2026 extraction in `tools/coverage-2026-06.txt` is the pinned input. Its PDF SHA-256 was `cfe742349246e013366e3404fe16ed3868102e8f7f316255302251d54d7a4c4e`. Estimated living holders divided by projected population gives 94.59% nationally. The reported national numerator is three above the sum of reported state numerators. The dashboard preserves these published values. Address and population differences can produce estimates above 100%.
+- Coverage comparisons are in percentage points. They flag areas for local review. They cannot identify individuals, prove unmet demand or support district rankings without consistent denominators.
+- The [Survey of India boundaries via NWIC](https://nwdp.nwic.gov.in/dataset/state-boundary) retain the national projected coordinate system. The app uses a simplified outline for display. See [NWIC usage conditions](https://nwdp.nwic.gov.in/footer/copyrightPolicy). Icons use the [Lucide licences](web/icons-LICENSE.txt).
+- The original `Dataset.zip` is a 1 MiB partial CSV across only 26–28 October 2025 with a cut-off final record. Its text matches the start of the second full shard after normalising line endings. The original model files have no reproducible training pipeline in this revision. They are retained as historical assets, excluded from the public build and never unpickled.
+- The published aggregate series is derived from [hackathon enrolment data](https://event.data.gov.in/challenge/uidai-data-hackathon-2026/) using a [pinned public mirror](https://github.com/deeptalon/UIDAI_Data_Hackathon_2026/tree/c6a568e86fd072eca3754c9bc88693c588668bed). All three source blobs match a [second mirror](https://github.com/YASH-DHADGE/UIDAI-DATA-Hackathon/tree/8cbbdff2cb75453eeccfec4d3d113f230955b9b2). Neither mirror is a live government feed.
+- We removed 22,957 identical rows from 1,006,029, reconciled spelling variants, discarded the unrecognised state code and excluded early irregular and month-start batches. The 979,721 retained rows cover 79 distinct dates from September through December 2025. We sum the three age columns by reported state and date. Missing states and possible batched reporting can distort totals. Identical rows may in some cases be genuine repeats. Some district labels conflict with state labels. No district claims are made.
+
+## Statistical methods
+
+The browser fits a small regularised weekday regression on up to 56 recent reports. The centre is the median. Each weekday effect is the sum of deviations from that centre, after capping observations at the 90th percentile, divided by the weekday sample count plus four. Values are rounded to whole counts. Spike flags start at 125% of the latest 28-report median, rounded up with a minimum of one. Demand is conditional on reporting. The model does not predict closures, campaigns or reporting outages.
+
+The latest eligible 30-day chronological test window needs at least 28 reports and at least 28 earlier observations. The India test uses 21 October through 19 November 2025. Model WAPE was **58.2%**, compared with **68.0%** for the last available matching weekday. This is high error. The model loses to the baseline in some regions. Compare each region's results before drawing conclusions. MAE averages absolute daily errors. WAPE divides total absolute error by total actual counts. Illustrative ranges use the 80th percentile of absolute test errors. They are not calibrated prediction intervals. No results are displayed for unavailable tests.
+
+Quality flags compare the current count with the median of the preceding 14 to 28 observations. The scale is the largest of 1, the square root of the median and 1.4826 times the median absolute deviation. A difference exceeding three scale units triggers review. Flags do not establish fraud. No field impact or cost savings have been demonstrated.
+
+## Regenerate the snapshots
+
+Use the three original CSV shards from the pinned mirror. Remove the common filename prefix `api_data_aadhar_enrolment_` and place them in a local `research/` directory. Save [the NWIC GeoJSON download](https://nwdp.nwic.gov.in/dataset/dd960900-34cc-4486-a95c-83200d2f2c7b/resource/f039e721-132c-4a24-9e5e-07af03064b4d/download/state_nwic_geojson.zip) there as `states.zip`. Install pandas and GDAL with ogr2ogr for this offline step. Run `python3 tools/build_data.py research`. The script checks all four inputs by SHA-256 and stops if their revisions differ. Review the dates, labels, geometry and evaluation assumptions before adopting a new source version.
+
+## Compatibility and release
+
+The optional Flask entry point serves the same dashboard with debug disabled. Start it with `.venv/bin/gunicorn app:app`. Only this WSGI option exposes the POST routes. The client-side application on Vercel and Netlify does not require a Python server. Old requests with arbitrary derived feature fields are intentionally rejected. Clients must migrate to the following JSON contracts.
+
+| Route | Request | Result |
+| --- | --- | --- |
+| GET /health | None | Data date and region count |
+| POST /classify | {"region":"AP"} | Coverage and difference from India |
+| POST /predict | {"region":"AP"} | 30 historical scenario estimates and first-day value |
+| POST /detect_anomaly | {"region":"AP","total_enrollment":3456} | Review flag, expected count and robust score |
+
+Use keys from `web/snapshot.json`. IN denotes the country. The server rejects extra keys, malformed types and oversized payloads. Public releases should publish only `web/`. The root Vercel and Netlify configurations set this directory. Existing Render infrastructure was left unchanged. To roll back, restore the previous tested deployment in the provider dashboard or revert the feature commit and redeploy. When there is no previous version, take the new site offline until a repaired build is verified.
+
+Before any operational rollout, obtain an authorised current feed, review data rights and geography, validate date completeness and forecast accuracy prospectively, and establish monitoring and local decision review.
