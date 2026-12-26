@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#112c3d">
+<meta name="description" content="Compare Aadhaar coverage across India and explore historical enrolment forecasts and unusual activity. Independent research project.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Samaveshi Aadhaar · Coverage</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="modulepreload" href="./analytics.js">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="frame head">
+<a href="#coverage" class="brand"><img src="./mark.svg" width="38" height="38" alt="">Samaveshi <span>Aadhaar</span></a>
+<nav aria-label="Dashboard">
+<a href="#coverage" data-tab="coverage"><i data-icon="Map"></i>Coverage</a>
+<a href="#forecast" data-tab="forecast"><i data-icon="ChartNoAxesCombined"></i>Forecast</a>
+<a href="#quality" data-tab="quality"><i data-icon="Activity"></i>Quality checks</a>
+</nav>
+<button id="help"><i data-icon="CircleHelp"></i>Data notes</button>
+</div></header>
+<main class="frame" id="main" tabindex="-1"><p role="status">Loading regional data…</p>
+<noscript>This interactive map needs JavaScript. <a href="https://www.uidai.gov.in/images/AadhaarSaturationReport.pdf">Read the UIDAI report</a>.</noscript>
+</main>
+<footer class="frame"><span>Samaveshi Aadhaar · Independent research by Karthik Vana</span><span>Unaffiliated with UIDAI · <a href="https://github.com/karthik-vana/UIDAI-Data-Hackathon-2026">Source code</a></span></footer>
+<dialog id="dialog" aria-labelledby="modal-title"><div id="modal"></div></dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+</body>
+</html>
