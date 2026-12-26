@@ -20,6 +20,8 @@ def norm(x):
     return re.sub(r'[^a-z0-9]', '', x.lower().replace('&','and'))
 def coverage():
     text = (ROOT/'tools/coverage-2026-06.txt').read_text()
+    if hashlib.sha256((ROOT/'tools/coverage-2026-06.txt').read_bytes()).hexdigest()!='b424cb684b53c5e4414b5965e3b58303e434e27924891c411dd203d1692cbb62':
+        raise ValueError('Coverage extraction changed. Verify date, source and row order.')
     assert '30-Jun-26' in text
     rows = re.findall(r'([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d.]+)%',text)
     assert len(rows)==37
