@@ -39,7 +39,12 @@ node tests/browser.cjs
 
 ## Bring your own aggregate data
 
-Choose the correct region before importing. Use 21–1,096 distinct reporting dates, one total per date, up to 100 KB. The latest 21 observations must fit within 61 calendar days. Use the exact header below. **Use only approved aggregate counts. Never supply personal data, identifiers or biometrics.** The following excerpt illustrates the format. The import dialog also provides a complete example.
+1. Select a region and choose **Import CSV** from Coverage, Forecast or Quality checks. Files contain no region identifier, so check the region shown at the top. The example uses that region's dated historical aggregates.
+2. Choose a UTF-8 file up to 100 KB or use **Paste data** to paste two spreadsheet columns. Use only approved, non-personal daily aggregates. Do not supply identifiers or biometrics. The first line must contain the headers `date` and `count` in that order. CSV, semicolon and tab separators are supported. Save workbooks as CSV first.
+3. Use YYYY-MM-DD for dates where possible. For day-first or month-first dates, select the correct order if the file is ambiguous. Use one count per day with one to eight digits and no thousands separators. Verify the preview dates, total and missing days. **Apply totals** replaces the active series and clears prior review marks. Cancel keeps the previous series.
+4. **Daily CSV** downloads all loaded reports in import format. The forecast and review exports have extra analysis columns and are not input files. **Replace CSV** lets you review a different file. **Clear CSV** restores the historical series.
+
+The importer accepts 1–1,096 distinct dates. A forecast requires at least 21 observations within the most recent 61 days. Anomaly screening begins with report 15. Short files show the supplied totals without inventing missing dates. The app checks file structure and arithmetic. The original source and region of user-supplied data require independent verification.
 
 ```csv
 date,count
