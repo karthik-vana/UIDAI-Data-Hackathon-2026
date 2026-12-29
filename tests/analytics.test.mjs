@@ -109,9 +109,47 @@ test('non-daily, duplicate and unsafe input is rejected and optional dates stay 
   const line=d=>iso(d)+',1';
   const valid=Array.from({length:21},(_,i)=>line(i));
   const csv=rows=>['date,count',...rows].join('\n');
-  for(const extra of ['2025-12-01,-1','2025-12-01,1.5','2025-12-01,1,2','2025-12-01,100000000000',valid[0],'2025-12-01, 2','2008-12-31,0'])
+  for(const extra of ['2025-12-01,-1','2025-12-01,1.5','2025-12-01,1,2','2025-12-01,100000000000',valid[0],'2025-12-01,2 3','2008-12-31,0'])
     assert.throws(()=>parseSeries(csv([...valid,extra])));
   assert.throws(()=>parseSeries(csv([...valid.slice(1),line(100)])));
   assert.throws(()=>parseSeries(csv(Array(1097).fill(line(1)))));
   assert.equal(parseSeries(csv([...valid.slice(1),line(61)])).length,21);
+});
+
+import {parseDaily,eligible} from '../web/analytics.js';
+test('the same 79 national reports load in ISO, spreadsheet and clipboard formats',()=>{
+  for(const sep of [',',';','\t']){
+    const raw='\uFEFF Date'+sep+'Count \r\n'+national.map(([d,y])=>iso(d).split('-').reverse().join('-')+sep+y).reverse().join('\r\n');
+    const rows=parseDaily(raw);
+    assert.deepEqual(rows,national);
+    assert.equal(rows.at(-1)[0]-rows[0][0]+1-rows.length,43);
+    assert.equal(sum(rows.map(r=>r[1])),4041308);
+    assert.ok(eligible(rows));
+  }
+});
+test('invalid, mixed or ambiguous calendar inputs cannot silently change the totals',()=>{
+  const read=(value,order)=>parseDaily('date,count\n'+value,order);
+  assert.throws(()=>read('04/05/2025,3'),/ambiguous/);
+  assert.equal(iso(read('04/05/2025,3','dmy')[0][0]),'2025-05-04');
+  assert.equal(iso(read('04/05/2025,3','mdy')[0][0]),'2025-04-05');
+  assert.throws(()=>read('20/04/2025,1\n12/31/2025,2'));
+  assert.throws(()=>read('2025-10-11,1\n11/10/2025,2','dmy'),/Duplicate/);
+  for(const d of ['2025-02-29','2025-12/01','2025-04-31','2025-02-00','2025-00-30','2025-13-01','2008-01-01','2999-01-01'])
+    assert.throws(()=>read(d+',1'));
+  assert.equal(iso(read('2024-02-29,0')[0][0]),'2024-02-29');
+});
+test('counts must use whole digits without grouping, formulas or additional columns',()=>{
+  const read=value=>parseDaily('date,count\n2025-01-01,'+value);
+  for(const token of ['"123456"',' 123456 '])assert.equal(read(token)[0][1],123456);
+  for(const token of ['"1,23,456"','"123,456"','123,456','1,2','"1,23"','"1,2,3"','"1.2"','+2','-1','2e2','12 34','"=1+2"','123456789012','2"','','000000001'])assert.throws(()=>read(token));
+  for(const src of ['','date,count\n','Date,Count,Name\n2025-01-01,1,x','date\tcount\n2025-01-01\t\t1','date,count\n2025-01-01,2\n2025-01-02,x'])
+    assert.throws(()=>parseDaily(src));
+});
+test('short and sparse files retain the reported values while forecasting is withheld',()=>{
+  for(const rows of [national.slice(0,4),national.slice(0,20),[...national.slice(0,20),national.at(-1)]]){
+    const raw='date,count\n'+rows.map(([d,y])=>iso(d)+','+y).join('\n');
+    assert.deepEqual(parseDaily(raw),rows);assert.equal(eligible(rows),false);assert.throws(()=>parseSeries(raw));
+  }
+  assert.equal(eligible(national.slice(0,21)),true);
+  assert.equal(check(national.slice(0,13),10),null);
 });
