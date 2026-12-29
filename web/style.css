@@ -250,3 +250,31 @@ pre{background:var(--canvas);padding:15px;border-radius:8px}
 @media(max-width:480px),(min-width:861px) and (max-width:1060px){
  .list col:first-child{width:31px}.list col:nth-child(3){width:16%}.list col:last-child{width:80px}
 }
+
+body:has(dialog[open]){overflow:hidden}
+#dialog{width:min(94vw,610px);max-width:96vw;max-height:94vh;max-height:94dvh;overscroll-behavior:contain}
+#modal:has(.modal-body){display:flex;flex-direction:column;padding:0;max-height:92vh;max-height:92dvh;overflow:hidden}
+#modal:has(.modal-body)>.row,.foot{padding:12px 20px;gap:8px;flex-shrink:0;border-bottom:1px solid var(--line)}
+#close{flex-shrink:0}
+.modal-body{overflow:auto;overscroll-behavior:contain;padding:5px 20px 18px;overflow-wrap:anywhere;min-height:0}
+.modal-body:focus-visible{outline-offset:-3px}
+.foot{border:0;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+.modes{display:flex;background:#edf3f5;border-radius:10px;padding:4px;margin:14px 0}
+.modes button{flex:1;border-radius:8px;font-weight:600;min-height:44px;font-size:.91rem}
+.modes [aria-pressed=true]{background:white;box-shadow:0 1px 4px #15354f20;color:var(--teal)}
+.pick{position:relative;display:block;padding:16px;text-align:center;border:2px dashed #599b93;border-radius:12px;background:#f0faf8;color:#095951;cursor:pointer}
+.pick:focus-within{outline:3px solid #286ad0;outline-offset:2px}
+input#csv{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0}
+#paste,#dateOrder{display:block;width:100%;font:inherit;font-size:1rem;color:var(--ink);background:white;min-height:46px;border:1px solid #768b95;padding:8px;border-radius:9px;resize:vertical}
+#preview:not(:empty){background:#edf7f5;padding:12px;border-radius:10px;white-space:pre-line;color:#18524f;margin-top:12px;font-weight:550}
+#preview,#problem{scroll-margin-block:12px}
+@media(max-width:520px),(max-height:540px){
+ #modal:has(.modal-body)>.row,.foot,.modal-body{padding:8px 12px}
+ #modal-title{font-size:1.08rem}
+ .modal-body{font-size:.91rem}
+ .foot .btn{padding-inline:10px}
+}
+#modal:not(:has(.modal-body)){padding-top:0}
+#modal:not(:has(.modal-body))>.row{position:sticky;top:0;z-index:1;padding:12px 0;border-bottom:1px solid var(--line);background:#fff}
+#modal:not(:has(.modal-body)) a{scroll-margin-top:90px}
+#dialog:has(.modal-body){overflow:hidden}

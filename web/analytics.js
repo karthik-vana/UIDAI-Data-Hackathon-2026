@@ -88,24 +88,52 @@ export function check(history,observed){
 export function review(history){
   return history.map(([d,y],i)=>({d,...check(history.slice(Math.max(0,i-28),i),y)})).slice(14).reverse();
 }
-export function parseSeries(input){
-  if(input.length>100000) throw Error('Choose a CSV under 100 KB.');
-  const lines=input.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
-  // Accept quoted fields from the app's own CSV downloads. Embedded quotes,
-  // extra columns, formulas and multiline values stay invalid.
-  const fields=line=>line.trim().split(',').map(token=>token.replace(/^"([^"]*)"$/, '$1')).join(',');
-  if(fields(lines.shift())!=='date,count')throw Error('Use only two columns with the exact header date,count.');
-  if(lines.length<21||lines.length>1096)throw Error('Provide 21 to 1,096 daily totals for one area.');
-  const seen=new Set(),rows=lines.map((line,i)=>{
-    const m=/^(\d{4}-\d{2}-\d{2}),(\d{1,8})$/.exec(fields(line));
-    if(!m)throw Error('Row '+(i+2)+' needs YYYY-MM-DD and a whole count of up to eight digits.');
-    const time=Date.parse(m[1]+'T00:00:00Z'),d=(time-ORIGIN)/DAY;
-    if(!Number.isFinite(time)||iso(d)!==m[1]||time<Date.UTC(2009,0,1)||time>Date.now()+19800000)
-      throw Error('Row '+(i+2)+' has an invalid or future date.');
-    if(seen.has(d))throw Error('Duplicate date at row '+(i+2)+'. Use one daily total.');
+export const eligible=rows=>rows.length>=21&&rows.at(-1)[0]-rows.at(-21)[0]<=60;
+export function parseDaily(input,order='auto'){
+  if(new TextEncoder().encode(input).length>100000)throw Error('Use a UTF-8 file up to 100 KB.');
+  const lines=input.replace(/^\uFEFF/,'').replace(/[\r\n]+$/,'').split(/\r\n?|\n/);
+  const header=lines.shift();
+  const cell=s=>s.trim().replace(/^"([^"]*)"$/,'$1').trim();
+  const sep=[',',';','\t'].find(ch=>{
+    const h=header.split(ch).map(t=>cell(t).toLowerCase());
+    return h.length===2&&h[0]==='date'&&h[1]==='count';
+  });
+  if(!sep)throw Error('Use only two columns with the header date,count. Comma, semicolon and tab separators work.');
+  if(lines.length<1||lines.length>1096)throw Error('Provide 1 to 1,096 daily totals for one region.');
+  let dmy=false,mdy=false,ambiguous=false;
+  const data=lines.map((s,i)=>{
+    const fail=msg=>{throw Error('Row '+(i+2)+' needs '+msg)};
+    const a=s.split(sep);
+    if(a.length!==2)fail('two values. Write counts without thousands separators.');
+    const [date,count]=a.map(cell);
+    if(!/^\d{1,8}$/.test(count))fail('a whole count between 0 and 99,999,999 without commas.');
+    const isoDate=/^(\d{4})-(\d\d)-(\d\d)$/.exec(date);
+    if(isoDate)return [true,+isoDate[2],+isoDate[3],+isoDate[1],+count];
+    const m=/^(\d{1,2})([-/])(\d{1,2})\2(\d{4})$/.exec(date);
+    if(!m)fail('a date like 2025-09-01 or 01/09/2025.');
+    const x=+m[1],y=+m[3];
+    if(!x||!y||x>31||y>31||x>12&&y>12)fail('a valid calendar date.');
+    if(x>12)dmy=true;
+    if(y>12)mdy=true;
+    if(x!==y)ambiguous=true;
+    return [false,x,y,+m[4],+count];
+  });
+  if(dmy&&mdy)throw Error('Mixed date formats. Use YYYY-MM-DD throughout.');
+  if(order==='auto'&&!dmy&&!mdy&&ambiguous)throw Error('Dates are ambiguous. Select a date order above.');
+  const dayFirst=order==='dmy'||order==='auto'&&dmy;
+  const seen=new Set();
+  return data.map(([standard,x,y,year,n],i)=>{
+    const month=!standard&&dayFirst?y:x,day=!standard&&dayFirst?x:y;
+    const t=Date.UTC(year,month-1,day),d=(t-ORIGIN)/DAY;
+    if(year<2009||t>Date.now()+19800000||new Date(t).getUTCDate()!==day||month<1||month>12)
+      throw Error('Row '+(i+2)+' has an invalid or future date. Check the date order.');
+    if(seen.has(d))throw Error('Duplicate date at row '+(i+2)+'. Use one total per date.');
     seen.add(d);
-    return [d,Number(m[2])];
+    return [d,n];
   }).sort((a,b)=>a[0]-b[0]);
-  if(rows.at(-1)[0]-rows.at(-21)[0]>60)throw Error('Too many gaps. Provide at least 21 recent reports within 61 days.');
+}
+export function parseSeries(input){
+  const rows=parseDaily(input);
+  if(!eligible(rows))throw Error('Provide at least 21 recent reports within 61 days.');
   return rows;
 }

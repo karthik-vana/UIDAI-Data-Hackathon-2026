@@ -1,5 +1,5 @@
 import {icons} from './icons.js';
-import {iso,forecast,review,check,parseSeries,ORIGIN,DAY,windows,capacityPlan} from './analytics.js';
+import {iso,forecast,review,check,parseDaily,eligible,ORIGIN,DAY,windows,capacityPlan} from './analytics.js';
 
 const $=s=>document.querySelector(s);
 const main=$('#main'), dialog=$('#dialog');
@@ -11,10 +11,10 @@ const long=d=>dt(d,true);
 const select=(id,label,options,chosen)=>`<label class="select"><span class="sr">${label}</span><select id="${id}">${options.map(([key,text])=>`<option value="${key}" ${key===chosen?'selected':''}>${text}</option>`).join('')}</select>${icon('ChevronDown')}</label>`;
 const button=(id,name,key,classes='')=>`<button type="button" id="${id}" class="btn ${classes}">${icon(key)}${name}</button>`;
 const card=(label,value,sub,ico,accent='green')=>`<article class="metric ${accent}"><div class="glyph">${icon(ico)}</div><div><h2>${label}</h2><strong>${value}</strong><div class="sub">${sub}</div></div></article>`;
-const download=rows=>{
+const download=(rows,name)=>{
   const csv=rows.map(row=>row.map(s=>'"'+String(s??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8;'}));
-  const a=document.createElement('a');a.download=`samaveshi-${tab}-${tab==='coverage'?'india':region}${local&&tab!=='coverage'?'-local':''}.csv`;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  const a=document.createElement('a');a.download=name?'samaveshi-'+name+'.csv':`samaveshi-${tab}-${tab==='coverage'?'india':region}${local&&tab!=='coverage'?'-local':''}.csv`;a.href=url;(dialog.open?dialog:document.body).append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
   notify(`Exported ${rows.length-1} rows`);
 };
 let timer;
@@ -34,7 +34,8 @@ function notify(msg){clearTimeout(timer);$('#notice').textContent=msg;timer=setT
 function modal(title,body){
   $('#modal').innerHTML=`<div class="row"><h2 id="modal-title">${title}</h2><button class="square" id="close" aria-label="Close">${icon('X')}</button></div>${body}`;
   $('#close').onclick=()=>dialog.close();
-  dialog.showModal();dialog.scrollTop=0;
+  dialog.onclose=()=>{if(!dialog.open)$('#modal').replaceChildren()};
+  dialog.showModal();dialog.scrollTop=0;$('#close').focus();
 }
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 function notes(){
@@ -100,7 +101,7 @@ function mapPanel(){
 function coverage(){
   const below=codes.filter(c=>areas[c].rate<national);
   const lowest=areas[below.sort((a,b)=>areas[a].rate-areas[b].rate)[0]];
-  main.innerHTML=heading('Coverage overview','Compare Aadhaar coverage across all 36 states and union territories.',`<span class="date">${icon('CalendarDays')}30 Jun 2026</span>`)+
+  main.innerHTML=heading('Coverage overview','Compare Aadhaar coverage across all 36 states and union territories.',`<span class="date">${icon('CalendarDays')}30 Jun 2026</span>`+button('upload','Import CSV','Upload'))+
   `<section class="metrics">
   ${card('National coverage',pct(national),'Of projected population','Target')}
   ${card('Below national rate',below.length+' <small>of 36</small>','States and union territories','Layers','blue')}
@@ -116,6 +117,7 @@ function coverage(){
   </div>
   <p class="explain">${icon('Info')}<span>“pp” means percentage points. Coverage can exceed 100% because population estimates and current addresses differ. Check local conditions before planning outreach.</span></p>`;
   $('#about').onclick=notes;
+  $('#upload').onclick=importCSV;
   $('#export').onclick=()=>coverageCSV(filtered());
   if(map)bindMap();
   if(region==='IN')ranking();else details(region,false);
@@ -274,74 +276,140 @@ function stopWatching(){
   if(watcher)clearInterval(watcher.interval);
   watcher=null;
 }
-async function readAggregate(file){
-  if(file.size>100000)throw Error('Choose a CSV under 100 KB.');
-  return parseSeries(await file.text());
-}
-async function monitor(){
-  const selected=region,element=$('#problem');
-  try{
-    const [handle]=await window.showOpenFilePicker({types:[{description:'Daily counts',accept:{'text/csv':['.csv']}}],multiple:false});
-    const file=await handle.getFile(),parsed=await readAggregate(file);
-    if(!element.isConnected||!dialog.open||selected!==region)return;
-    stopWatching();
-    setSeries(parsed);
-    const entry={updated:file.lastModified,busy:false};
-    watcher=entry;
-    entry.interval=setInterval(async()=>{
-      if(document.hidden||entry.busy||tab!=='quality')return;
-      entry.busy=true;
-      try{
-        const next=await handle.getFile();
-        if(next.lastModified===entry.updated)return;
-        const updated=await readAggregate(next);
-        if(watcher!==entry||tab!=='quality')return;
-        setSeries(updated);entry.updated=next.lastModified;
-        analysis();
-        const last=review(local)[0];
-        notify(last.flag?'New report flagged for review':'File updated · Latest report within range');
-      }catch{
-        if(watcher===entry){
-          stopWatching();analysis();
-          $('#watchstate').textContent='Monitoring stopped. Verify file access and format. Showing the last valid data.';
-        }
-      }finally{entry.busy=false}
-    },15000);
-    dialog.close();analysis();
-  }catch(err){
-    if(err.name!=='AbortError')element.textContent='Could not watch the file. Check its format and permissions, or choose a single upload.';
+const daily=rows=>[['date','count'],...rows.map(([d,y])=>[iso(d),y])];
+function importCSV(){
+  const chosen=region,area=areas[chosen].name;
+  let mode='file',seq=0,source='',sample=null,handle=null,modified;
+  modal('Import daily totals',`<div class="modal-body" tabindex="0" role="region" aria-label="Import settings">
+    <p><strong>${area}</strong> · Daily enrolment counts only. Coverage stays unchanged.</p>
+    <p>Use <code>date,count</code> with dates like 2025-09-01 and whole counts without commas. Up to 1,096 dates and 100 KB. No Aadhaar numbers, names or biometrics. Data stays in this tab until cleared, refreshed or switched to another region.</p>
+    ${button('example','Download example','FileDown')}
+    <div class="modes"><button id="byFile" aria-pressed="true">Choose file</button><button id="byText" aria-pressed="false">Paste data</button></div>
+    <div id="fileBox">
+      <label class="pick"><strong>Choose a CSV file</strong>
+      <input id="csv" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain,application/vnd.ms-excel" aria-label="Choose a CSV file"></label>
+      <p class="muted">UTF-8 text · Comma, tab or semicolon separated</p>
+      ${tab==='quality'&&typeof window.showOpenFilePicker==='function'?button('watch','Monitor local CSV','Activity')+'<p class="muted">Optional. After applying, check changes every 15 seconds on this screen.</p>':''}
+    </div>
+    <div id="textBox" hidden><label for="paste">Paste both columns including the header</label>
+      <textarea id="paste" rows="4" placeholder="date,count&#10;2025-09-01,74989" spellcheck="false" autocomplete="off"></textarea></div>
+    <label for="dateOrder">Date order</label>
+    <select id="dateOrder"><option value="auto">Automatic · prefer YYYY-MM-DD</option><option value="dmy">Day first · DD/MM/YYYY</option><option value="mdy">Month first · MM/DD/YYYY</option></select>
+    <p id="problem" role="alert"></p>
+    <div id="preview" role="status"></div>
+    </div><div class="foot"><button id="cancel" class="btn">Cancel</button><button id="apply" class="btn primary" disabled>Apply totals</button></div>`);
+  const file=$('#csv'),text=$('#paste'),preview=$('#preview'),problem=$('#problem'),apply=$('#apply'),order=$('#dateOrder');
+  const active=token=>token===seq&&dialog.open&&problem.isConnected&&chosen===region;
+  const reset=()=>{
+    sample=null;apply.disabled=true;preview.textContent='';problem.textContent='';
+  };
+  const validate=()=>{
+    reset();
+    if(!source)return;
+    try{
+      sample=parseDaily(source,order.value);
+      const start=sample[0][0],end=sample.at(-1)[0];
+      const gaps=end-start+1-sample.length;
+      const n=sample.reduce((total,r)=>total+r[1],0);
+      preview.textContent=area+' · '+long(start)+' – '+long(end)+'\n'+sample.length+' reported dates · '+gaps+' missing days\n'+fmt(n)+' enrolments'+(handle?' · Monitoring on apply':'')+'\n'+(eligible(sample)?'Forecast available.':'Forecast needs 21 reports in the last 61 days.')+' Verify the source and date order before applying.';
+      apply.disabled=false;
+    }catch(e){problem.textContent=e.message}
+  };
+  function switchTo(next){
+    if(mode===next)return;
+    mode=next;seq++;handle=null;file.value='';order.value='auto';
+    $('#fileBox').hidden=next!=='file';$('#textBox').hidden=next!=='text';
+    $('#byFile').setAttribute('aria-pressed',String(next==='file'));
+    $('#byText').setAttribute('aria-pressed',String(next==='text'));
+    source=next==='text'?text.value:'';
+    validate();(next==='text'?text:file).focus();
   }
+  $('#byFile').onclick=()=>switchTo('file');
+  $('#byText').onclick=()=>switchTo('text');
+  text.oninput=()=>{source=text.value;validate()};
+  order.onchange=()=>{validate();(problem.textContent?problem:preview).scrollIntoView({block:'nearest'})};
+  $('#example').onclick=()=>download(daily(areas[chosen].series),'example-'+chosen);
+  $('#cancel').onclick=()=>dialog.close();
+  async function read(picked){
+    const token=++seq;
+    handle=null;source='';reset();preview.textContent='Reading file…';
+    try{
+      if(!picked){
+        const [h]=await window.showOpenFilePicker({multiple:false,types:[{description:'Daily totals',accept:{'text/csv':['.csv']}}]});
+        picked=await h.getFile();
+        if(!active(token))return;
+        handle=h;modified=picked.lastModified;
+      }
+      if(!active(token))return;
+      if(!picked.size||picked.size>100000){reset();problem.textContent='Choose a non-empty CSV up to 100 KB.';problem.scrollIntoView({block:'nearest'});return}
+      const raw=await picked.text();
+      if(!active(token))return;
+      source=raw;validate();
+    }catch(e){
+      if(!active(token))return;
+      reset();if(e.name!=='AbortError')problem.textContent='Could not open the file. Check access or paste the two columns.';
+    }
+    if(active(token))(problem.textContent?problem:preview).scrollIntoView({block:'nearest'});
+  }
+  file.onchange=()=>{const f=file.files[0];file.value='';if(f)read(f)};
+  if($('#watch'))$('#watch').onclick=()=>read(null);
+  apply.onclick=()=>{
+    if(!sample||!active(seq))return;
+    stopWatching();setSeries(sample);
+    if(handle)monitor(handle,modified,order.value);
+    dialog.close();
+    if(tab==='coverage')go(eligible(sample)?'forecast':'quality');
+    else {analysis();$('#upload').focus()}
+    notify('Local totals loaded for '+area);
+  };
+}
+function monitor(handle,modified,order){
+  const entry={updated:modified,busy:false};
+  watcher=entry;
+  entry.interval=setInterval(async()=>{
+    if(document.hidden||entry.busy||tab!=='quality'||dialog.open)return;
+    entry.busy=true;
+    try{
+      const next=await handle.getFile();
+      if(next.lastModified===entry.updated)return;
+      if(next.size>100000)throw Error();
+      const updated=parseDaily(await next.text(),order);
+      if(watcher!==entry||tab!=='quality'||dialog.open)return;
+      setSeries(updated);entry.updated=next.lastModified;
+      analysis();notify('Local totals refreshed. Check the latest report.');
+    }catch{
+      if(watcher===entry){
+        stopWatching();analysis();
+        $('#watchstate').textContent='Monitoring stopped. Check file access and format. Showing the last valid totals.';
+      }
+    }finally{entry.busy=false}
+  },15000);
+}
+function recorded(history,demand){
+  $('#results').innerHTML=`<section class="panel pad"><h2>Recorded daily totals</h2>
+  <p class="info">${demand?'Forecast unavailable. Include at least 21 reports in the latest 61 days.':'Flagging needs 14 earlier reports for each date.'} Missing days stay unknown.</p>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Recorded daily totals"><table><thead><tr><th>Date</th><th>Enrolments</th></tr></thead>
+  <tbody>${history.map(([d,n])=>`<tr><td>${long(d)}</td><td>${fmt(n)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  $('#export').onclick=()=>download(daily(history),'daily-'+region);
 }
 function analysis(){
   const demand=tab==='forecast',history=local||areas[region].series;
   const title=demand?'Demand forecast':'Quality checks';
   const area=areas[region].name;
-  main.innerHTML=heading(title,demand?'Estimate daily enrolments for the next 30 days after the last report.':'Find unusual daily enrolment totals and check new reports.',button('upload',local?'Clear CSV':'Use my CSV',local?'X':'Upload'))+
+  main.innerHTML=heading(title,demand?'Estimate daily enrolments for the next 30 days after the last report.':'Find unusual daily enrolment totals and check new reports.',button('upload',local?'Replace CSV':'Import CSV','Upload')+(local?button('restore','Clear CSV','X')+button('original','Daily CSV','FileDown'):''))+
   `<section class="controls panel"><div class="control"><span>Region</span>${select('region','Region',[['IN','All India'],...codes.map(c=>[c,areas[c].name])],region)}</div>
     <div class="control"><span class="tag">${local?'Local CSV':'Historical data'}</span><span>${history.length} reports · ${long(history[0][0])} – ${long(history.at(-1)[0])}</span></div>
     <button class="plain" id="method">${icon('Info')} Method</button></section>
     <div id="watchstate" role="status">${watcher?(demand?'Local file monitoring pauses outside Quality checks.':'Monitoring the selected file every 15 seconds while this tab is visible. Clear CSV to stop.') : ''}</div><div id="results"></div>`;
   $('#region').onchange=e=>{choose(e.target.value);analysis();$('#region').focus()};
   $('#method').onclick=notes;
-  $('#upload').onclick=()=>{
-    if(local){stopWatching();setSeries(null);analysis();notify('Restored the historical data');return}
-    modal('Use daily totals for '+area,`<p>Choose 21–1,096 daily totals for this region. The file stays in this tab. Changing the region or refreshing clears it. Coverage figures remain unchanged.</p>
-      <p>Use exactly two columns. Never include Aadhaar numbers, names, biometrics or other personal data.</p>
-      <pre>date,count\n2025-10-01,213\n2025-10-02,184</pre>
-      <label for="csv">Aggregate CSV · up to 100 KB</label><input type="file" accept=".csv,text/csv" id="csv">
-      <p id="problem" role="alert"></p>${!demand&&typeof window.showOpenFilePicker==='function'?'<p>To check a local CSV as it changes, select a file to monitor. The latest valid daily totals replace this view.</p>'+button('watch','Monitor local CSV','Activity','primary'):''}${button('example','Download example','FileDown')}`);
-    if($('#watch'))$('#watch').onclick=monitor;
-    $('#example').onclick=()=>download([['date','count'],...areas[region].series.map(([d,y])=>[iso(d),y])]);
-    $('#csv').onchange=async e=>{
-      const file=e.target.files[0];if(!file)return;
-      const problem=$('#problem');
-      try{
-        const parsed=await readAggregate(file);
-        if(!dialog.open||!problem.isConnected)return;
-        setSeries(parsed);dialog.close();analysis();notify('Local totals loaded for '+area);
-      }catch(err){problem.textContent=err.message;e.target.value=''}
-    };
-  };
+  $('#upload').onclick=importCSV;
+  if(local){
+    $('#restore').onclick=()=>{stopWatching();setSeries(null);analysis();$('#upload').focus();notify('Restored historical data')};
+    $('#original').onclick=()=>download(daily(history),'daily-'+region);
+    $('#watchstate').append(' User-provided totals. Check the region and source independently.');
+  }
+  if(demand?!eligible(history):history.length<15){recorded(history,demand);return}
   if(demand)demandView(history);else qualityView(history);
 }
 function trend(history,f){
@@ -379,7 +447,7 @@ function demandView(history){
   const f=forecast(history),{days,evaluation:e,end,threshold}=f;
   const recent=history.filter(([d])=>d>end-30).length;
   const peak=days.reduce((p,v)=>v.y>p.y?v:p),spikes=days.filter(d=>d.spike);
-  $('#results').innerHTML=`<p class="series-note"><strong>${local?'Local scenario':'Historical scenario'} · ${recent} of 30 recent days reported.</strong> ${recent<28?'Missing dates are unknown. ':''}${e?.wape>30?'High forecast error. ':''}Check local demand before changing capacity.</p>
+  $('#results').innerHTML=`<p class="series-note"><strong>${local?'Local scenario':'Historical scenario'} · ${recent} of 30 recent days reported.</strong> ${recent<28?'Missing dates are unknown. ':''}${e?.wape!=null?'Backtest WAPE '+fmt(e.wape)+'% (lower is better). '+(e.wape>30?'High forecast error. ':''):'No reliable percentage error available. '}Exploratory estimate only. Verify demand before changing capacity.</p>
     <section class="metrics">
     ${card('30-day estimate',fmt(f.total),dt(end+1)+' – '+long(end+30),'CalendarRange')}
     ${card('Highest daily estimate',fmt(peak.y),'First on '+long(peak.d),'ChartLine','blue')}
