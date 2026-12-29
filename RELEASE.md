@@ -1,12 +1,18 @@
 # Samaveshi Aadhaar verification report
 
-**26 December 2026 · Independent planning study**
+**29 December 2026 · Independent planning study**
 
-[Open Vercel](https://samaveshi-aadhaar-kv.vercel.app) · [Open Netlify](https://samaveshi-aadhaar-kv.netlify.app) · [View tested code](https://github.com/karthik-vana/UIDAI-Data-Hackathon-2026/tree/2fb4f4f2b029272204700e1b78b6746141bb2b67) · [Run log](https://github.com/karthik-vana/UIDAI-Data-Hackathon-2026/actions/runs/51936917439/job/160578470962)
+[Open Vercel](https://samaveshi-aadhaar-kv.vercel.app) · [Open Netlify](https://samaveshi-aadhaar-kv.netlify.app) · [View tested code](https://github.com/karthik-vana/UIDAI-Data-Hackathon-2026/tree/59a073022a188485018a46d0bb76a65a8fc702c4) · [Run log](https://github.com/karthik-vana/UIDAI-Data-Hackathon-2026/actions/runs/52448875446/job/162249796363)
 
 The dashboard supports review of historical aggregates and locally supplied totals. It has no live connection to UIDAI. Its estimates need prospective validation before staffing decisions. No field impact, savings, fraud detection or individual coverage determination has been established.
 
-## What changed
+## CSV release · 29 December
+
+On Coverage, Forecast or Quality checks, use **Import CSV**. Check the region first. Download the example or paste two columns headed `date,count`. Use UTF-8, whole counts without thousands separators and one daily total per date. The preview shows the period, sum and missing days. Resolve ambiguous dates before applying the totals. Cancel and Escape preserve the previous series. Use Clear CSV to restore the historical data.
+
+Local file checks validate format and arithmetic. They cannot establish provenance. Never enter individual records. A forecast needs 21 or more observations within the latest 61 days. Each unusual-volume check needs 14 earlier reports. Short histories remain available for inspection and export. The underlying activity data, coverage rates and model are unchanged.
+
+## Earlier dashboard changes · 26 December
 
 - Reproduced a crash in the previous release. Selecting a region and pressing **Show all regions** rendered the detail view again, then tried to focus a missing search field. The return action now restores the ranking, filter and keyboard focus.
 - Added a semantic ranking table, map arrow navigation and a reset control. Search filters dim other areas on the map. Region selection carries across all three views.
@@ -41,22 +47,19 @@ The model beat the baseline on 26 of 31 eligible primary series, including India
 
 ## Test and release evidence
 
-- All 14 JavaScript and five Python tests passed, including data joins, forecast horizon, missing dates, anomalous counts, CSV validation, input boundaries and Flask parity. The read-only GitHub workflow also ran the browser suite.
-- Chrome completed the tested journeys at 320, 390, 768, 1024 and 1366 CSS pixels. The initial ranking appeared after 157, 129, 131, 134 and 116 ms respectively on the CI runner's local server. These single-run measurements exclude public network conditions. They are not field performance scores.
-- Automated axe scans found zero rule violations on the three principal views at 320 and 1366 px. Keyboard selection, reset, sorting, search, report review, export, invalid CSV, local CSV, failed map loading and failed data recovery were exercised. Manual screen-reader testing, full WCAG 2.2 AA certification, physical-device testing and end-to-end file monitoring with native OS permissions remain open.
-- All nine files on each public host returned HTTP 200 and matched the repository bytes. The build totals 146,653 bytes before compression. With gzip requested, the measured response bodies for all files totalled 55,679 bytes on Vercel and 54,760 on Netlify. Tests of the live sites included region navigation, capacity calculations, review marking and the five-row flagged CSV download.
-- The tested web directory has Git tree ID `4deca39cd7fa0a3efe9bfbe0588e3853b71e5902`. The private fallback published the identical directory. Its signed-out URL reached the ChatGPT sign-in screen. A signed-in production session on the private site was not verified.
+- All 18 JavaScript tests and five Python tests passed at [59a0730](https://github.com/karthik-vana/UIDAI-Data-Hackathon-2026/commit/59a073022a188485018a46d0bb76a65a8fc702c4). The same workflow ran Chrome journeys at 320, 390, 768, 1024 and 1366 CSS pixels, including the dialog at 320 × 480. The checks cover keyboard operation, file selection, paste, invalid rows, date order, cancel, replace, clear, historical data restoration, CSV round trips and loading failures.
+- Automated axe checks passed on the primary views and import dialogs at the smallest and largest widths. Manual screen-reader checks, physical-device testing and native file-monitor permissions remain open. No formal accessibility certification is claimed.
+- Live Netlify accepted the [India sample](https://samaveshi-aadhaar-kv.vercel.app/release/India.csv) with 79 dates, 43 gaps and 4,041,308 enrolments. Live Vercel blocked a duplicate date. After correction it showed 74,989 and 76,493 on the first two dates, with a sum of 151,482 and no forecast. Clearing restored the historical series.
+- The nine dashboard assets on each host returned HTTP 200 and matched the repository byte for byte. Git tree `56b3041e3b29d95c30ecc6d94f7cc026b93d88a1` contains 154,640 uncompressed bytes. With gzip requested, measured response bodies totalled 58,092 bytes on Vercel and 57,145 bytes on Netlify. [Build evidence](https://samaveshi-aadhaar-kv.vercel.app/release/verification.json) includes the hashes and local Chromium timings. Local timings exclude public network latency. Its base commit identifies the revision before the CSV patch.
+- Both hosts use direct deployments. Future Git pushes require a separate deployment unless an integration is configured. The private fallback remains at the earlier release. The latest public deployment checks cover Vercel and Netlify only.
 
-| Hosting target | Published deployment |
-| --- | --- |
-| Vercel | `dpl_CqhhNj3V9ZPsZKp5gAzDBw4VSVCY` |
-| Netlify | `6b2f9c07869476c18c1b91c1` |
-| Owner-private fallback | `appgdep_6b2f9c1a427481918e375f7ea44e0de1` |
-
-The project is on the review branch `feature/samaveshi-planning`. Main remains unchanged. Direct deployments do not automatically publish new GitHub commits. Free hosting quotas apply. Future releases should run the workflow, check all provider settings and publish only the tested web directory to each host. Never upload raw archives, secrets or serialized models.
+| Public host | CSV release | Prior release |
+| --- | --- | --- |
+| Vercel | `dpl_Fw1yp5a31KQmW11yhaskj1RXvxXR` | `dpl_CqhhNj3V9ZPsZKp5gAzDBw4VSVCY` |
+| Netlify | `6b333627ed37a731e7780fa2` | `6b2f9c07869476c18c1b91c1` |
 
 ## Rollback
 
-1. On Vercel restore the previous deployment `dpl_BFZTvc9saE1mo3EmbsLNPtRniczH`. On Netlify republish `6b2f73f26c011db4e4868893`. On the private fallback restore version 2 with its existing access settings. Use these only if the older version is appropriate, as it contains the navigation bug.
-2. Alternatively, check out the previous repository revision `01add0f2350dc065528d1c1c7d6a987d4115acbc` in a separate directory, review the code, run its tests and redeploy the verified static directory. Keep the review history intact.
-3. Confirm the intended URLs and access settings, compare the files to the selected revision and recheck navigation, the 30-day schedule and review exports. If data integrity is in doubt, take the affected release offline pending verification.
+1. Restore the prior deployment in Vercel and republish the prior deployment in Netlify using the IDs above. This restores the earlier, stricter CSV format and removes the preview step.
+2. Alternatively, check out `a20da5ebbcb96653a9073d8e9f289a84edcecdda` in a separate directory. Review the changes, run the tests and publish only its `web/` folder. Preserve Git history. Keep raw archives, credentials and pickle files out of public deployments.
+3. Check both URLs against the chosen revision. Verify coverage navigation, the forecast schedule, quality review exports and a dated aggregate sample. If a data integrity problem remains, suspend the affected release pending verification.
